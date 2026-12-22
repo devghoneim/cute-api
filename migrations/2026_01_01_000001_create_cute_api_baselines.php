@@ -1,0 +1,20 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration {
+    public function up(): void
+    {
+        Schema::create('cute_api_baselines', function (Blueprint $table) {
+            $table->string('id', 64)->primary();
+            $table->longText('snapshot');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('cute_api_baselines');
+    }
+};
