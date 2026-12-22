@@ -21,6 +21,18 @@
 @foreach(['postman'=>'Postman','openapi'=>'OpenAPI'] as $format => $title)
 <a class="button" href="{{ route('cute-api.export',compact('tab','format')) }}">↓ {{ $title }}</a>
 @endforeach</div>
+@if($conflicts)
+<aside class="note" role="alert">
+    <strong>Duplicate route name</strong>
+    @foreach($conflicts as $key => $paths)
+        <p><code>{{ $key }}</code></p>
+        @foreach($paths as $path)
+            <div><code>{{ $path }}</code></div>
+        @endforeach
+    @endforeach
+    <p>Give each route a unique name and refresh. Done and discussion are paused only for these routes. Saved history is preserved.</p>
+</aside>
+@endif
 @php
     $groups = collect($rows)->groupBy('group', true)->sortKeys();
     $states = collect($rows)->countBy('status');
@@ -55,11 +67,11 @@
 <span class="grow name">{{ $row['title'] }}<code>{{ $row['domain'] }}/{{ $row['uri'] }}</code></span>
 @if($open)<span class="badge risk">{{ $open }} open bugs</span>@endif
 @if($row['breaking'])<span class="badge risk">Potential breaking change</span>@endif
-<span class="badge {{ $row['status'] }}">{{ $row['status'] }}</span></summary>
+<span class="badge {{ $row['conflict'] ? 'risk' : $row['status'] }}">{{ $row['status'] }}</span></summary>
 <article>
 <div class="bar"><code class="grow">{{ $row['key'] }}</code>
 <button type="button" data-copy-link="{{ route('cute-api.index',['tab'=>$tab]) }}#ep-{{ $id }}">Copy link</button>
-@if($row['status'] !== 'Done')
+@if(!$row['conflict'] && $row['status'] !== 'Done')
 <form method="post" action="{{ route('cute-api.done') }}">@include('cute-api::target')
 <button class="primary">Mark as Done</button></form>
 @endif</div>
@@ -91,6 +103,7 @@
 @else
 <p>Try it out is available on the endpoint’s own host.</p>
 @endif
+@if(!$row['conflict'])
 <h3>Discussion · {{ count($notes) }}</h3>
 @foreach($notes as $note)
 <div class="note"><div class="bar">
@@ -108,6 +121,7 @@
 <form method="post" action="{{ route('cute-api.feedback') }}">@include('cute-api::target')
 <textarea name="body" dir="auto" required maxlength="4000" placeholder="Add a comment or describe a bug. Leave out credentials and personal data." aria-label="Comment or bug"></textarea>
 <div class="bar"><button name="kind" value="comment">Comment</button><button name="kind" value="bug">Report bug</button></div></form>
+@endif
 </article>
 </details>
 @endforeach

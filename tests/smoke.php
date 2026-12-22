@@ -193,6 +193,36 @@ rejects(422, fn () => $board->feedback((clone $changed)->merge(['body'=>' ','kin
 rejects(404, fn () => page('invalid'));
 $account->logout();
 require __DIR__.'/http.php';
+Route::get('api/dashboard/orders', fn () => [])->name('dashboard.orders.index');
+$original = state('dashboard', 'New');
+$board->done($original);
+$board->feedback((clone $original)->merge(['body'=>'Original discussion','kind'=>'comment']));
+$testRoute = Route::get('api/dashboard/test', fn () => [])->name('dashboard.orders.index');
+Route::get('api/dashboard/other', fn () => [])->name('dashboard.other');
+$dashboard = Request::create('/', 'GET', ['tab'=>'dashboard']);
+$response = $board->index($dashboard);
+$conflicted = $response->original->getData()['rows'];
+verify($response->status() === 200 && str_contains($response->getContent(), 'Duplicate route name')
+    && str_contains($response->getContent(), 'dashboard.orders.index')
+    && str_contains($response->getContent(), '/api/dashboard/test')
+    && str_contains($response->getContent(), '/api/dashboard/orders'), 'Duplicate route warning with both paths');
+verify(array_column($conflicted,'status') === ['Conflict','Conflict','New']
+    && !str_contains($response->getContent(), 'Original discussion'), 'Ambiguous history is isolated');
+foreach ($conflicted as $id => $row) {
+    $post = Request::create('/', 'POST', ['tab'=>'dashboard','id'=>$id,'version'=>$row['version']]);
+    if ($row['conflict']) {
+        rejects(409, fn () => $board->done($post));
+        rejects(409, fn () => $board->feedback($post));
+    } else {
+        $board->done($post);
+    }
+}
+$testRoute->setAction(array_replace($testRoute->getAction(), ['as'=>'dashboard.test.index']));
+Route::getRoutes()->refreshNameLookups();
+$fixed = page('dashboard');
+verify(!$fixed['conflicts'] && array_column($fixed['rows'],'status') === ['Done','New','Done']
+    && $fixed['feedback']->get($original->input('id'))->first()->body === 'Original discussion',
+    'Renaming the test route restores Done and feedback, showing the added route as New');
 config(['cute-api.enabled'=>false]);
 rejects(404, fn () => page('customer'));
 rejects(404, fn () => $account->form());

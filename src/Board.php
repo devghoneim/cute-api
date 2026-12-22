@@ -34,23 +34,29 @@ class Board
         if (!$request->has('tab') && !$counts[$tab] && array_sum($counts)) {
             $tab = array_key_first(array_filter($counts));
         }
+        $selected = array_filter($groups, fn ($row) => in_array($tab, $row['tabs'], true));
+        $identities = array_count_values(array_column($selected, 'identity'));
         $rows = [];
-        foreach ($groups as $row) {
-            if (!in_array($tab, $row['tabs'], true)) {
-                continue;
-            }
+        $conflicts = [];
+        foreach ($selected as $row) {
             // All developers share one baseline per endpoint and tab.
-            $id = hash('sha256', ($tab === 'general' ? '' : $tab.'|').$row['identity']);
-            if (isset($rows[$id])) {
-                throw new \LogicException("Duplicate route identity: ".$row['key']);
+            $identity = $row['identity'];
+            $row['conflict'] = $identities[$identity] > 1;
+            if ($row['conflict']) {
+                // Never assign the existing history to a route based on registration order.
+                $conflicts[$row['key']][] = $row['label'];
+                $identity = 'conflict:'.json_encode([$identity, $row['methods'], $row['domain'], $row['uri']], JSON_THROW_ON_ERROR);
             }
+            $id = hash('sha256', ($tab === 'general' ? '' : $tab.'|').$identity);
             $rows[$id] = $row;
         }
         foreach (array_chunk(array_keys($rows), 500) as $ids) {
             $saved = DB::table('cute_api_baselines')->whereIn('id', $ids)->get()->keyBy('id');
             foreach ($ids as $id) {
                 $baseline = $saved->get($id);
-                [$status, $changes, $breaking] = Contract::compare($rows[$id]['fields'], $baseline?->snapshot);
+                [$status, $changes, $breaking] = $rows[$id]['conflict']
+                    ? ['Conflict', [], false]
+                    : Contract::compare($rows[$id]['fields'], $baseline?->snapshot);
                 $rows[$id] += compact('status','changes','breaking') + [
                     'doneBy' => $baseline?->done_by_name,
                     'doneAt' => $baseline?->done_at,
@@ -58,7 +64,7 @@ class Board
                 ];
             }
         }
-        return compact('rows','tabs','tab','counts','member');
+        return compact('rows','tabs','tab','counts','member','conflicts');
     }
 
     public function index(Request $request)
@@ -85,6 +91,7 @@ class Board
         $id = $request->input('id');
         abort_unless(is_string($id) && isset($data['rows'][$id]), 404);
         $row = $data['rows'][$id];
+        abort_if($row['conflict'], 409, 'Give each route a unique name before tracking changes.');
         abort_unless($row['version'] === $request->input('version'), 409, 'Endpoint changed. Refresh first.');
         return [$data['tab'], $id, $row, $data['member']];
     }
