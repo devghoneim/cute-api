@@ -11,7 +11,9 @@ config(['session.lifetime'=>60, 'session.lottery'=>[0,100], 'session.expire_on_c
 Route::middlewareGroup('web', [
     Illuminate\Cookie\Middleware\EncryptCookies::class,
     Illuminate\Session\Middleware\StartSession::class,
-    Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
+    class_exists(Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class)
+        ? Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class
+        : Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
 ]);
 $cookies = [];
 $visit = function (string $url, string $method = 'GET', array $fields = []) use (&$cookies, $app) {

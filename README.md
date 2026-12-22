@@ -1,8 +1,8 @@
 # Cute API
 
-Local development preview for Laravel. No published release. The board lives at /cute-api.
+Laravel API handoff board for development and staging. The board lives at `/cute-api`.
 
-Requires Laravel 13.48.0 or later in 13.x and PHP 8.3.38+, 8.4.29+, 8.5.14+ or 8.6.1+ within those branches. This baseline reflects the 17 December 2026 PHP security releases. Maintain patch updates and run `composer audit` on the host project's installed dependencies. Version constraints alone are not a security guarantee.
+Requires PHP `^8.3` and Laravel `^12.0 || ^13.0`. Keep PHP and Laravel up to date with security patches and run `composer audit` in the host application.
 
 The UI ships as Blade, CSS and plain JavaScript. No npm installation, frontend build, CDN or host asset pipeline is required.
 
